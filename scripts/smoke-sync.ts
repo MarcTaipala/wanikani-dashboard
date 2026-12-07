@@ -48,6 +48,7 @@ function askHidden(question: string): Promise<string> {
     const onEnd = () => finish(new Error(INPUT_CLOSED))
     const onData = (chunk: string) => {
       // Drop bracketed-paste markers some terminals wrap around pasted text.
+      // oxlint-disable-next-line no-control-regex -- matching the ESC character is the point
       for (const ch of chunk.replace(/\x1b\[20[01]~/g, '')) {
         if (ch === '\r' || ch === '\n') return finish()
         if (ch === '\x03') return finish(new Error('Cancelled with Ctrl+C.'))

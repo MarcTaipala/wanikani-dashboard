@@ -186,6 +186,11 @@ async function setCursor(db: WaniKaniDb, key: CursorKey, value: string | undefin
 
 const inFlight = new WeakMap<WaniKaniDb, Promise<SyncResult>>()
 
+/** Resolves once any sync running on this database has finished (successfully or not). */
+export async function waitForSync(db: WaniKaniDb): Promise<void> {
+  await inFlight.get(db)?.catch(() => undefined)
+}
+
 function runExclusive(db: WaniKaniDb, task: () => Promise<SyncResult>): Promise<SyncResult> {
   // Within this page: a second caller joins the sync that is already running.
   const running = inFlight.get(db)

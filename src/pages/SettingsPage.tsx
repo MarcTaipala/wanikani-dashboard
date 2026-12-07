@@ -1,0 +1,308 @@
+import { useId, useMemo, useState, type ReactNode } from 'react'
+import { TokenForm } from '../components/TokenForm'
+import { getDb } from '../db/db'
+import { useMeta } from '../db/hooks'
+import { formatRelative, maskToken, plural } from '../lib/format'
+import { useNow } from '../lib/useNow'
+import { useSettings, useToken } from '../settings/hooks'
+import {
+  SYNC_INTERVAL_OPTIONS,
+  type Settings,
+  type ThemePreference,
+  type WeekStart,
+} from '../settings/settings'
+import { waitForSync } from '../sync/sync'
+import { useSync } from '../sync/syncContext'
+
+export function SettingsPage() {
+  return (
+    <>
+      <section className="page-heading">
+        <h1>Settings</h1>
+        <p className="muted">Saved in this browser as soon as you change them.</p>
+      </section>
+      <AccountSection />
+      <SyncSection />
+      <DisplaySection />
+      <GoalsSection />
+      <DataSection />
+    </>
+  )
+}
+
+function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  return (
+    <section className="card settings-section">
+      <h2>{title}</h2>
+      {description && <p className="muted">{description}</p>}
+      {children}
+    </section>
+  )
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
+  const id = useId()
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {children(id)}
+      {hint && <p className="field-hint">{hint}</p>}
+    </div>
+  )
+}
+
+// ---- Account ----------------------------------------------------------------
+
+function AccountSection() {
+  const [token, setToken] = useToken()
+  const user = useMeta('user')
+  const [replacing, setReplacing] = useState(false)
+
+  async function disconnect() {
+    const ok = window.confirm(
+      'Disconnect and delete all WaniKani data stored in this browser, including the review history this app has ' +
+        'built up? Your settings are kept. This cannot be undone.',
+    )
+    if (!ok) return
+    setToken(null)
+    const db = getDb()
+    await waitForSync(db)
+    await db.clearAll()
+  }
+
+  return (
+    <Section title="Account">
+      <dl className="details">
+        <dt>WaniKani user</dt>
+        <dd>{user ? `${user.username} (level ${user.level})` : '—'}</dd>
+        <dt>API token</dt>
+        <dd className="mono">{token ? maskToken(token) : '—'}</dd>
+      </dl>
+
+      {replacing ? (
+        <TokenForm
+          submitLabel="Save new token"
+          onCancel={() => setReplacing(false)}
+          onConnected={(newToken) => {
+            setToken(newToken)
+            setReplacing(false)
+          }}
+        />
+      ) : (
+        <div className="form-actions">
+          <button type="button" className="button" onClick={() => setReplacing(true)}>
+            Replace token
+          </button>
+          <button type="button" className="button danger" onClick={() => void disconnect()}>
+            Disconnect
+          </button>
+        </div>
+      )}
+      {replacing && (
+        <p className="field-hint">
+          If the new token belongs to a different WaniKani account, this browser's data is replaced with that
+          account's.
+        </p>
+      )}
+    </Section>
+  )
+}
+
+// ---- Sync -------------------------------------------------------------------
+
+function intervalLabel(minutes: number): string {
+  if (minutes === 0) return 'Only when I click "Sync now"'
+  if (minutes === 60) return 'Every hour'
+  return `Every ${minutes} minutes`
+}
+
+function SyncSection() {
+  const [settings, update] = useSettings()
+  const { status, lastResult, syncNow } = useSync()
+  const lastSyncAt = useMeta('lastSyncAt')
+  const now = useNow()
+
+  return (
+    <Section title="Sync" description="The app downloads changes from WaniKani while it's open.">
+      <Field label="Sync automatically" hint="Also syncs when you come back to the tab and the data is out of date.">
+        {(id) => (
+          <select
+            id={id}
+            value={settings.syncIntervalMinutes}
+            onChange={(e) => update({ syncIntervalMinutes: Number(e.target.value) })}
+          >
+            {SYNC_INTERVAL_OPTIONS.map((m) => (
+              <option key={m} value={m}>
+                {intervalLabel(m)}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <p>
+        Last synced <strong>{formatRelative(lastSyncAt, now)}</strong>
+        {lastResult && !lastResult.firstSync && (
+          <span className="muted">
+            {' '}
+            ({plural(lastResult.changed.assignments + lastResult.changed.reviewStatistics, 'change')},{' '}
+            {plural(lastResult.newEvents, 'new review')})
+          </span>
+        )}
+      </p>
+      <button type="button" className="button" onClick={() => void syncNow()} disabled={status === 'syncing'}>
+        {status === 'syncing' ? 'Syncing…' : 'Sync now'}
+      </button>
+    </Section>
+  )
+}
+
+// ---- Display ----------------------------------------------------------------
+
+const THEMES: { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: 'Match device' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+]
+
+const WEEK_STARTS: { value: WeekStart; label: string }[] = [
+  { value: 1, label: 'Monday' },
+  { value: 0, label: 'Sunday' },
+  { value: 6, label: 'Saturday' },
+]
+
+function DisplaySection() {
+  const [settings, update] = useSettings()
+  const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const zones = useMemo(() => Intl.supportedValuesOf('timeZone'), [])
+
+  return (
+    <Section title="Display">
+      <fieldset className="field">
+        <legend>Theme</legend>
+        <div className="segmented">
+          {THEMES.map((t) => (
+            <label key={t.value}>
+              <input
+                type="radio"
+                name="theme"
+                value={t.value}
+                checked={settings.theme === t.value}
+                onChange={() => update({ theme: t.value })}
+              />
+              <span>{t.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <Field label="Week starts on">
+        {(id) => (
+          <select
+            id={id}
+            value={settings.weekStartsOn}
+            onChange={(e) => update({ weekStartsOn: Number(e.target.value) as WeekStart })}
+          >
+            {WEEK_STARTS.map((w) => (
+              <option key={w.value} value={w.value}>
+                {w.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+
+      <Field label="Time zone" hint="Decides where one day ends and the next begins in your stats.">
+        {(id) => (
+          <select id={id} value={settings.timeZone} onChange={(e) => update({ timeZone: e.target.value })}>
+            <option value="">Device time zone ({deviceZone})</option>
+            {zones.map((z) => (
+              <option key={z} value={z}>
+                {z.replaceAll('_', ' ')}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+    </Section>
+  )
+}
+
+// ---- Goals ------------------------------------------------------------------
+
+function GoalsSection() {
+  const [settings, update] = useSettings()
+  const setGoal = (key: keyof Settings['goals'], raw: string) => {
+    const value = Math.max(0, Math.min(10_000, Math.round(Number(raw) || 0)))
+    update({ goals: { ...settings.goals, [key]: value } })
+  }
+
+  return (
+    <Section title="Goals" description="Targets shown on the dashboard. Set to 0 to hide a goal.">
+      <div className="field-row">
+        <Field label="Reviews per day">
+          {(id) => (
+            <input
+              id={id}
+              type="number"
+              min={0}
+              max={10_000}
+              inputMode="numeric"
+              value={settings.goals.dailyReviews}
+              onChange={(e) => setGoal('dailyReviews', e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="Lessons per week">
+          {(id) => (
+            <input
+              id={id}
+              type="number"
+              min={0}
+              max={10_000}
+              inputMode="numeric"
+              value={settings.goals.weeklyLessons}
+              onChange={(e) => setGoal('weeklyLessons', e.target.value)}
+            />
+          )}
+        </Field>
+      </div>
+    </Section>
+  )
+}
+
+// ---- Data -------------------------------------------------------------------
+
+function DataSection() {
+  const { syncNow } = useSync()
+  const baselineAt = useMeta('baselineAt')
+  const [busy, setBusy] = useState(false)
+
+  async function redownload() {
+    const ok = window.confirm(
+      'Delete the WaniKani data stored in this browser and download it again? The review history this app has ' +
+        'built up (your logged reviews and mistakes) will be lost. Your token and settings are kept.',
+    )
+    if (!ok) return
+    setBusy(true)
+    try {
+      const db = getDb()
+      await waitForSync(db)
+      await db.clearAll()
+      await syncNow()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="Data" description="Everything lives in this browser's storage.">
+      <p>
+        Review history tracked since{' '}
+        <strong>{baselineAt ? new Date(baselineAt).toLocaleString() : 'the first sync finishes'}</strong>.
+      </p>
+      <button type="button" className="button danger" onClick={() => void redownload()} disabled={busy}>
+        {busy ? 'Re-downloading…' : 'Delete local data and re-download'}
+      </button>
+    </Section>
+  )
+}
