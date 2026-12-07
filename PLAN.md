@@ -83,7 +83,7 @@ Caveat: if a subject is reviewed twice between syncs, the deltas merge into one 
 | Phase | Goal | Done when |
 |---|---|---|
 | **0. Scaffold** ✅ | Vite + React + TS, Pages workflow, this plan | Site deploys to GitHub Pages |
-| **1. API + sync engine** | Typed API client (queue, 429 back-off, pagination, conditional requests), Dexie schema, full and incremental sync, snapshot diff → event log, with tests | A token loads and caches all data, and a re-sync only fetches changes |
+| **1. API + sync engine** ✅ | Typed API client (queue, 429 back-off, pagination, conditional requests), Dexie schema, full and incremental sync, snapshot diff → event log, with tests | A token loads and caches all data, and a re-sync only fetches changes |
 | **2. Onboarding + settings** | Token screen, settings page in localStorage, routing shell, theme | A new user can connect and configure |
 | **3. Dashboard** | Today card, week view, streak, SRS distribution, forecast | The weekly question ("how often did I study?") is answered at a glance |
 | **4. Mistakes + item detail** | Mistakes list with filters, leeches, subject detail | You can see what you got wrong this week |
