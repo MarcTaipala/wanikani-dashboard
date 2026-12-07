@@ -5,8 +5,3 @@ import { getDb, type MetaKey, type MetaValues } from './db'
 export function useMeta<K extends MetaKey>(key: K): MetaValues[K] | undefined {
   return useLiveQuery(() => getDb().getMeta(key), [key])
 }
-
-/** Number of logged study events. */
-export function useEventCount(): number | undefined {
-  return useLiveQuery(() => getDb().events.count(), [])
-}

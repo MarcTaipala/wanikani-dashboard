@@ -1,8 +1,11 @@
-import { useEventCount, useMeta } from '../db/hooks'
-import { formatDate, formatDayTime, formatRelative, plural } from '../lib/format'
+import { MistakeList } from '../components/MistakeList'
+import { TwoWeekActivity } from '../components/TwoWeekActivity'
+import { useMeta } from '../db/hooks'
+import { formatDayTime, formatRelative, plural } from '../lib/format'
 import { countAvailable, nextReviewSlot } from '../lib/summary'
 import { useNow } from '../lib/useNow'
 import { useSettings } from '../settings/hooks'
+import { useTwoWeekData } from '../stats/hooks'
 import { effectiveTimeZone } from '../settings/settings'
 import { describeProgress } from '../sync/progress'
 import { useSync } from '../sync/syncContext'
@@ -11,7 +14,7 @@ export function DashboardPage() {
   const user = useMeta('user')
   const summary = useMeta('summary')
   const baselineAt = useMeta('baselineAt')
-  const eventCount = useEventCount()
+  const twoWeekData = useTwoWeekData()
   const { status, progress } = useSync()
   const [settings] = useSettings()
   const timeZone = effectiveTimeZone(settings)
@@ -88,18 +91,16 @@ export function DashboardPage() {
         </div>
       </section>
 
-      <section className="card">
-        <h2>Weekly activity and mistakes</h2>
-        <p>
-          WaniKani doesn't keep a review history, so this dashboard builds its own by comparing your stats at each
-          sync. It has been tracking since <strong>{formatDate(baselineAt, timeZone)}</strong> and has logged{' '}
-          <strong>{plural(eventCount ?? 0, 'item review')}</strong> so far.
-        </p>
-        <p className="muted">
-          Reviews you do with this tab closed are still picked up at the next sync. Week-by-week charts and your
-          mistakes list will appear here.
-        </p>
-      </section>
+      {twoWeekData ? (
+        <>
+          <TwoWeekActivity twoWeeks={twoWeekData.twoWeeks} baselineAt={baselineAt} timeZone={timeZone} />
+          <MistakeList mistakes={twoWeekData.mistakes} />
+        </>
+      ) : (
+        <section className="card" aria-busy="true">
+          <p className="muted">Loading your last two weeks…</p>
+        </section>
+      )}
     </>
   )
 }

@@ -78,6 +78,14 @@ These shape the design, so they come first.
 
 Caveat: if a subject is reviewed twice between syncs, the deltas merge into one event, so mistake counts stay correct but timestamps are coarse. Frequent background syncs keep this tight.
 
+### The two weeks before tracking started
+
+On the first sync, the app reconstructs the previous 14 days so the dashboard isn't empty:
+
+- Each review statistic's `data_updated_at` is the time of that item's **most recent** review, so every item reviewed in the window gives one reconstructed review.
+- Whether that review had a mistake comes from the streaks. A clean review always leaves the current streak at 2 or more, so a streak of 1 or less (with more than one review done) means at least one wrong answer. For an item with exactly one review, all its wrong answers belong to that review, so the count is exact.
+- Limits: earlier reviews of the same item in the window can't be recovered, so reconstructed review and mistake counts are **lower bounds**. The dashboard shades those days and marks their numbers with an asterisk. Lessons are exact (`assignments.started_at`).
+
 ## Build phases
 
 | Phase | Goal | Done when |

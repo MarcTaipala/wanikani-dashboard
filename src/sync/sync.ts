@@ -1,7 +1,7 @@
 import type { PageProgress, WaniKaniClient } from '../api/client'
 import type { AssignmentData, ReviewStatisticData } from '../api/types'
 import type { MetaKey, WaniKaniDb } from '../db/db'
-import { buildStudyEvents, latestUpdatedAt } from './diff'
+import { buildBackfillEvents, buildStudyEvents, latestUpdatedAt } from './diff'
 
 export type SyncPhase =
   | 'user'
@@ -37,6 +37,8 @@ export interface SyncResult {
     levelProgressions: number
   }
   newEvents: number
+  /** Events reconstructed for the weeks before tracking started (first time only). */
+  backfilledEvents: number
   startedAt: string
   finishedAt: string
 }
@@ -121,11 +123,25 @@ async function doSync(client: WaniKaniClient, db: WaniKaniDb, options: SyncOptio
   report({ phase: 'saving' })
   const detectedAt = now().toISOString()
   let newEvents = 0
+  let backfilledEvents = 0
 
   await db.transaction(
     'rw',
     [db.subjects, db.levelProgressions, db.assignments, db.reviewStatistics, db.events, db.meta],
     async () => {
+      // Reconstruct the weeks before tracking started, once per account. On the
+      // first sync that's the fresh download; for an account connected before
+      // backfill existed, the cached stats untouched since the baseline are
+      // still exactly what they were then.
+      if (!(await db.getMeta('backfillDoneAt'))) {
+        const until = baselineAt ?? detectedAt
+        const source = firstSync ? stats.data : await db.reviewStatistics.toArray()
+        const events = buildBackfillEvents({ stats: source, until, detectedAt })
+        if (events.length) await db.events.bulkAdd(events)
+        backfilledEvents = events.length
+        await db.setMeta('backfillDoneAt', detectedAt)
+      }
+
       if (!firstSync) {
         const previousStats = new Map<number, ReviewStatisticData>()
         const prevStatRows = await db.reviewStatistics.bulkGet(stats.data.map((s) => s.id))
@@ -173,6 +189,7 @@ async function doSync(client: WaniKaniClient, db: WaniKaniDb, options: SyncOptio
       levelProgressions: levels.data.length,
     },
     newEvents,
+    backfilledEvents,
     startedAt,
     finishedAt: now().toISOString(),
   }

@@ -29,6 +29,13 @@ export interface StudyEvent {
   /** SRS stage before and after, when the assignment changed in the same sync. */
   srsBefore: number | null
   srsAfter: number | null
+  /**
+   * 'live': measured by diffing two syncs (exact).
+   * 'backfill': reconstructed from an item's most recent review when tracking
+   * started; only the latest review per item is known, and a mistake count of
+   * 1 can mean "at least 1". Missing on events stored before backfill existed.
+   */
+  source?: 'live' | 'backfill'
 }
 
 export interface MetaRow {
@@ -44,6 +51,8 @@ export interface MetaValues {
   userId: string
   /** Set once the first full sync finishes. Changes are only logged after this. */
   baselineAt: string
+  /** Set once reviews from before baselineAt have been reconstructed. */
+  backfillDoneAt: string
   lastSyncAt: string
   'cursor:subjects': string
   'cursor:assignments': string

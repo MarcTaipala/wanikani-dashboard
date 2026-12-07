@@ -11,6 +11,16 @@ export function formatRelative(iso: string | null | undefined, now: number = Dat
   return relative.format(Math.round(diffSeconds / 86_400), 'day')
 }
 
+/**
+ * Like formatRelative, for something known to be in the past (e.g. the last
+ * sync). A clock that ticks every 30 s can lag behind it, which would
+ * otherwise read as "in a moment".
+ */
+export function formatSince(iso: string | null | undefined, now: number = Date.now()): string {
+  if (!iso) return 'never'
+  return formatRelative(iso, Math.max(now, Date.parse(iso)))
+}
+
 /** e.g. "Mon 21:00" in the given time zone. */
 export function formatDayTime(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat(undefined, {
@@ -24,6 +34,21 @@ export function formatDayTime(iso: string, timeZone: string): string {
 /** e.g. "7 Dec 2026" in the given time zone. */
 export function formatDate(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone }).format(new Date(iso))
+}
+
+// Day keys ("YYYY-MM-DD") are already calendar dates, so format them in UTC.
+const keyDate = (key: string) => new Date(`${key}T00:00:00Z`)
+const narrowWeekday = new Intl.DateTimeFormat(undefined, { weekday: 'narrow', timeZone: 'UTC' })
+const longDay = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
+
+/** "M", "T", … for a day key. */
+export function formatWeekdayNarrow(key: string): string {
+  return narrowWeekday.format(keyDate(key))
+}
+
+/** "Mon, Dec 7" for a day key. */
+export function formatDayKey(key: string): string {
+  return longDay.format(keyDate(key))
 }
 
 /** Show only the last 4 characters of a token. */

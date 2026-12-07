@@ -3,6 +3,7 @@ import { InvalidTokenError, WaniKaniApiError } from '../api/client'
 import { describeError } from './errors'
 import { formatRelative, maskToken, plural } from './format'
 import { countAvailable, nextReviewSlot } from './summary'
+import { niceTicks } from './ticks'
 
 const NOW = Date.parse('2026-12-07T12:30:00Z')
 
@@ -42,6 +43,18 @@ describe('summary helpers', () => {
   it('finds the next non-empty upcoming slot', () => {
     expect(nextReviewSlot(reviews, NOW)).toEqual({ at: '2026-12-07T14:00:00Z', count: 2 })
     expect(nextReviewSlot([], NOW)).toBeNull()
+  })
+})
+
+describe('niceTicks', () => {
+  it('gives three whole-number ticks covering the max', () => {
+    expect(niceTicks(0)).toEqual([0, 5, 10])
+    expect(niceTicks(1)).toEqual([0, 1, 2])
+    expect(niceTicks(7)).toEqual([0, 5, 10])
+    expect(niceTicks(3)).toEqual([0, 2, 4])
+    expect(niceTicks(43)).toEqual([0, 25, 50])
+    expect(niceTicks(180)).toEqual([0, 100, 200])
+    expect(niceTicks(350)).toEqual([0, 200, 400])
   })
 })
 

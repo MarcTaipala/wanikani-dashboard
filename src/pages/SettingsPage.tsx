@@ -2,7 +2,7 @@ import { useId, useMemo, useState, type ReactNode } from 'react'
 import { TokenForm } from '../components/TokenForm'
 import { getDb } from '../db/db'
 import { useMeta } from '../db/hooks'
-import { formatRelative, maskToken, plural } from '../lib/format'
+import { formatSince, maskToken, plural } from '../lib/format'
 import { useNow } from '../lib/useNow'
 import { useSettings, useToken } from '../settings/hooks'
 import {
@@ -140,7 +140,7 @@ function SyncSection() {
         )}
       </Field>
       <p>
-        Last synced <strong>{formatRelative(lastSyncAt, now)}</strong>
+        Last synced <strong>{formatSince(lastSyncAt, now)}</strong>
         {lastResult && !lastResult.firstSync && (
           <span className="muted">
             {' '}

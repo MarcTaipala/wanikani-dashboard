@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeAssignment, makeStat } from '../test/fakeApi'
-import { buildStudyEvents, diffReviewStatistic, latestUpdatedAt } from './diff'
+import { buildBackfillEvents, buildStudyEvents, diffReviewStatistic, latestUpdatedAt, missedInLastReview } from './diff'
 
 const counts = (mc: number, mi: number, rc: number, ri: number) => ({
   meaning_correct: mc,
@@ -85,6 +85,44 @@ describe('buildStudyEvents', () => {
         srsAfter: 3,
       }),
       expect.objectContaining({ subjectId: 2, reviews: 1, readingIncorrect: 0, srsBefore: 4, srsAfter: 5 }),
+    ])
+  })
+})
+
+describe('missedInLastReview', () => {
+  it('returns 0 for a part the item does not have', () => {
+    expect(missedInLastReview(0, 0, 0)).toBe(0)
+  })
+
+  it('gives the exact count after a single review', () => {
+    expect(missedInLastReview(1, 3, 1)).toBe(3)
+    expect(missedInLastReview(1, 0, 1)).toBe(0)
+  })
+
+  it('reads a broken streak as at least one mistake in later reviews', () => {
+    expect(missedInLastReview(6, 2, 1)).toBe(1)
+    expect(missedInLastReview(6, 2, 0)).toBe(1)
+    expect(missedInLastReview(6, 2, 3)).toBe(0)
+  })
+})
+
+describe('buildBackfillEvents', () => {
+  it('keeps the window before `until` and skips items with no answers', () => {
+    const until = '2026-12-07T12:00:00Z'
+    const events = buildBackfillEvents({
+      stats: [
+        makeStat(1, 1, '2026-12-06T10:00:00Z', { ...counts(3, 1, 3, 0), meaning_current_streak: 1, reading_current_streak: 3 }),
+        makeStat(2, 2, '2026-11-20T10:00:00Z', counts(1, 0, 1, 0)), // older than 14 days
+        makeStat(3, 3, '2026-12-07T13:00:00Z', counts(1, 0, 1, 0)), // after `until`
+        makeStat(4, 4, '2026-12-05T10:00:00Z', counts(0, 0, 0, 0)), // no answers
+        makeStat(5, 5, '2026-11-24T10:00:00Z', counts(1, 0, 1, 2)), // first review, 2 reading misses
+      ],
+      until,
+      detectedAt: until,
+    })
+    expect(events).toEqual([
+      expect.objectContaining({ subjectId: 1, reviews: 1, meaningIncorrect: 1, readingIncorrect: 0, source: 'backfill' }),
+      expect.objectContaining({ subjectId: 5, reviews: 1, meaningIncorrect: 0, readingIncorrect: 2, source: 'backfill' }),
     ])
   })
 })

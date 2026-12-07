@@ -1,5 +1,5 @@
 import { useMeta } from '../db/hooks'
-import { formatRelative } from '../lib/format'
+import { formatSince } from '../lib/format'
 import { useNow } from '../lib/useNow'
 import { describeProgress } from '../sync/progress'
 import { useSync } from '../sync/syncContext'
@@ -13,7 +13,7 @@ export function SyncStatus() {
   let text: string
   if (status === 'syncing') text = `Syncing: ${describeProgress(progress)}`
   else if (status === 'error') text = error?.invalidToken ? 'Token rejected' : 'Sync failed'
-  else text = lastSyncAt ? `Synced ${formatRelative(lastSyncAt, now)}` : 'Not synced yet'
+  else text = lastSyncAt ? `Synced ${formatSince(lastSyncAt, now)}` : 'Not synced yet'
 
   return (
     <div className="sync-status" data-status={status}>
