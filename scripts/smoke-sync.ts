@@ -10,18 +10,58 @@ import { WaniKaniClient } from '../src/api/client'
 import { WaniKaniDb } from '../src/db/db'
 import { syncAll, type SyncResult } from '../src/sync/sync'
 
-async function askHidden(question: string): Promise<string> {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true })
+const INPUT_CLOSED = 'Input closed before a token was entered.'
+
+/** Read one line without echoing it. Every way out (Enter, Ctrl+C, EOF) settles the promise. */
+function askHidden(question: string): Promise<string> {
+  const stdin = process.stdin
   process.stdout.write(question)
-  // Swallow keystroke echo so the token never appears on screen.
-  ;(rl as unknown as { _writeToOutput: (s: string) => void })._writeToOutput = () => undefined
-  return new Promise((resolve) =>
-    rl.question('', (answer) => {
-      rl.close()
+
+  if (!stdin.isTTY) {
+    // Piped input: take the first line.
+    return new Promise((resolve, reject) => {
+      const rl = readline.createInterface({ input: stdin })
+      let answered = false
+      rl.once('line', (line) => {
+        answered = true
+        rl.close()
+        process.stdout.write('\n')
+        resolve(line.trim())
+      })
+      rl.once('close', () => {
+        if (!answered) reject(new Error(INPUT_CLOSED))
+      })
+    })
+  }
+
+  return new Promise((resolve, reject) => {
+    let value = ''
+    const finish = (error?: Error) => {
+      stdin.off('data', onData)
+      stdin.off('end', onEnd)
+      stdin.setRawMode(false)
+      stdin.pause()
       process.stdout.write('\n')
-      resolve(answer.trim())
-    }),
-  )
+      if (error) reject(error)
+      else resolve(value.trim())
+    }
+    const onEnd = () => finish(new Error(INPUT_CLOSED))
+    const onData = (chunk: string) => {
+      // Drop bracketed-paste markers some terminals wrap around pasted text.
+      for (const ch of chunk.replace(/\x1b\[20[01]~/g, '')) {
+        if (ch === '\r' || ch === '\n') return finish()
+        if (ch === '\x03') return finish(new Error('Cancelled with Ctrl+C.'))
+        if (ch === '\x04' || ch === '\x1a') return finish(new Error(INPUT_CLOSED))
+        if (ch === '\x7f' || ch === '\b') value = value.slice(0, -1)
+        else if (ch >= ' ') value += ch
+      }
+    }
+    stdin.setEncoding('utf8')
+    stdin.setRawMode(true)
+    stdin.on('data', onData)
+    stdin.on('end', onEnd)
+    stdin.resume()
+  })
 }
 
 function describe(label: string, r: SyncResult, ms: number) {
@@ -39,6 +79,7 @@ function describe(label: string, r: SyncResult, ms: number) {
 async function main() {
   const token = process.env.WANIKANI_TOKEN?.trim() || (await askHidden('WaniKani API token (input hidden): '))
   if (!token) throw new Error('No token given.')
+  console.log(`Token received (${token.length} characters). Syncing...`)
 
   const client = new WaniKaniClient(token)
   const db = new WaniKaniDb('smoke-test')
@@ -77,7 +118,21 @@ async function main() {
   console.log('\nSmoke test finished.')
 }
 
-main().catch((error: unknown) => {
-  console.error(`\nSmoke test failed: ${error instanceof Error ? error.message : String(error)}`)
-  process.exitCode = 1
+let settled = false
+// If Node runs out of work while main() is still pending, say so instead of exiting silently.
+process.on('beforeExit', () => {
+  if (!settled) {
+    console.error('\nSmoke test stopped before finishing (nothing left to wait on).')
+    process.exitCode = 1
+    settled = true
+  }
 })
+
+main()
+  .catch((error: unknown) => {
+    console.error(`\nSmoke test failed: ${error instanceof Error ? error.message : String(error)}`)
+    process.exitCode = 1
+  })
+  .finally(() => {
+    settled = true
+  })
