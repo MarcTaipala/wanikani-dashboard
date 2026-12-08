@@ -70,7 +70,7 @@ export function MistakeList({ mistakes }: { mistakes: MistakeSummary[] }) {
                     </span>
                     <span className="mistake-meta">
                       <span>
-                        Missed {m.reviewsMissed}×{m.estimated ? ' *' : ''}
+                        Missed {m.reviewsMissed}×
                       </span>
                       <span className="muted">
                         {formatRelative(m.lastMissedAt, now)} · {srsStageName(assignment?.data.srs_stage)}
@@ -85,9 +85,6 @@ export function MistakeList({ mistakes }: { mistakes: MistakeSummary[] }) {
             <button type="button" className="button ghost" onClick={() => setExpanded((e) => !e)}>
               {expanded ? 'Show fewer' : `Show all ${mistakes.length.toLocaleString()}`}
             </button>
-          )}
-          {mistakes.some((m) => m.estimated) && (
-            <p className="fine-print">* Includes reconstructed reviews, so the real count may be higher.</p>
           )}
         </>
       )}
