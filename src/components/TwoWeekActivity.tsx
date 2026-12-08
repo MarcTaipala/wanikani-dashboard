@@ -1,4 +1,4 @@
-import { formatDate, formatDayKey, plural } from '../lib/format'
+import { formatDayKey, plural } from '../lib/format'
 import { useSettings } from '../settings/hooks'
 import type { DayActivity, TwoWeeks, WeekActivity } from '../stats/activity'
 import { ColumnChart, type Segment } from './ColumnChart'
@@ -25,13 +25,7 @@ function describeDay(day: DayActivity): string {
   return parts.join(', ') + (day.estimated ? ' (reviews reconstructed)' : '')
 }
 
-interface Props {
-  twoWeeks: TwoWeeks
-  baselineAt: string
-  timeZone: string
-}
-
-export function TwoWeekActivity({ twoWeeks, baselineAt, timeZone }: Props) {
+export function TwoWeekActivity({ twoWeeks }: { twoWeeks: TwoWeeks }) {
   const [{ goals }] = useSettings()
   const days = [...twoWeeks.lastWeek.days, ...twoWeeks.thisWeek.days]
   const anyEstimated = twoWeeks.lastWeek.estimated || twoWeeks.thisWeek.estimated
@@ -79,14 +73,6 @@ export function TwoWeekActivity({ twoWeeks, baselineAt, timeZone }: Props) {
         weeklyLessonGoal={goals.weeklyLessons}
       />
 
-      {anyEstimated && (
-        <p className="fine-print">
-          * Tracking started {formatDate(baselineAt, timeZone)}. WaniKani doesn't keep a review history, so reviews
-          before then are reconstructed from each item's most recent review. Earlier reviews of the same item aren't
-          known, so those counts are lower bounds. Lessons are exact.
-        </p>
-      )}
-
       <details className="table-view">
         <summary>Show as table</summary>
         <table>
@@ -103,10 +89,7 @@ export function TwoWeekActivity({ twoWeeks, baselineAt, timeZone }: Props) {
               .filter((d) => !d.future)
               .map((d) => (
                 <tr key={d.key}>
-                  <th scope="row">
-                    {formatDayKey(d.key)}
-                    {d.estimated ? ' *' : ''}
-                  </th>
+                  <th scope="row">{formatDayKey(d.key)}</th>
                   <td>{d.reviews}</td>
                   <td>{d.reviewsWithMistakes}</td>
                   <td>{d.lessons}</td>
@@ -133,16 +116,15 @@ function WeekComparison({
   thisWeek: WeekActivity
   weeklyLessonGoal: number
 }) {
-  const mark = (week: WeekActivity) => (week.estimated ? ' *' : '')
   const lessons = (week: WeekActivity) =>
     weeklyLessonGoal > 0 ? `${week.lessons} / ${weeklyLessonGoal}` : String(week.lessons)
 
-  const rows: { label: string; value: (w: WeekActivity) => string; estimable: boolean }[] = [
-    { label: 'Reviews', value: (w) => w.reviews.toLocaleString(), estimable: true },
-    { label: 'Reviews with mistakes', value: (w) => w.reviewsWithMistakes.toLocaleString(), estimable: true },
-    { label: 'Accuracy', value: accuracy, estimable: true },
-    { label: weeklyLessonGoal > 0 ? 'Lessons (goal)' : 'Lessons', value: lessons, estimable: false },
-    { label: 'Days studied', value: (w) => `${w.daysStudied} / 7`, estimable: false },
+  const rows: { label: string; value: (w: WeekActivity) => string }[] = [
+    { label: 'Reviews', value: (w) => w.reviews.toLocaleString() },
+    { label: 'Reviews with mistakes', value: (w) => w.reviewsWithMistakes.toLocaleString() },
+    { label: 'Accuracy', value: accuracy },
+    { label: weeklyLessonGoal > 0 ? 'Lessons (goal)' : 'Lessons', value: lessons },
+    { label: 'Days studied', value: (w) => `${w.daysStudied} / 7` },
   ]
 
   return (
@@ -160,14 +142,8 @@ function WeekComparison({
         {rows.map((row) => (
           <tr key={row.label}>
             <th scope="row">{row.label}</th>
-            <td>
-              {row.value(lastWeek)}
-              {row.estimable ? mark(lastWeek) : ''}
-            </td>
-            <td>
-              {row.value(thisWeek)}
-              {row.estimable ? mark(thisWeek) : ''}
-            </td>
+            <td>{row.value(lastWeek)}</td>
+            <td>{row.value(thisWeek)}</td>
           </tr>
         ))}
       </tbody>

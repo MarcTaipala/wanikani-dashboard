@@ -1,8 +1,6 @@
 import { MistakeList } from '../components/MistakeList'
 import { TwoWeekActivity } from '../components/TwoWeekActivity'
 import { useMeta } from '../db/hooks'
-import { useSettings } from '../settings/hooks'
-import { effectiveTimeZone } from '../settings/settings'
 import { useTwoWeekData } from '../stats/hooks'
 import { describeProgress } from '../sync/progress'
 import { useSync } from '../sync/syncContext'
@@ -12,8 +10,6 @@ export function DashboardPage() {
   const baselineAt = useMeta('baselineAt')
   const twoWeekData = useTwoWeekData()
   const { status, progress } = useSync()
-  const [settings] = useSettings()
-  const timeZone = effectiveTimeZone(settings)
 
   // First sync still running: nothing to show yet except progress.
   if (!baselineAt) {
@@ -54,7 +50,7 @@ export function DashboardPage() {
 
       {twoWeekData ? (
         <>
-          <TwoWeekActivity twoWeeks={twoWeekData.twoWeeks} baselineAt={baselineAt} timeZone={timeZone} />
+          <TwoWeekActivity twoWeeks={twoWeekData.twoWeeks} />
           <MistakeList mistakes={twoWeekData.mistakes} />
         </>
       ) : (
