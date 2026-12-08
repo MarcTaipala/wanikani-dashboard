@@ -46,6 +46,7 @@ export function NotificationCenter() {
   const [settings] = useSettings()
   const streak = useStreak()
   const lastSyncAt = useMeta('lastSyncAt')
+  const name = useMeta('user')?.username ?? 'Your friend'
   const { status, syncNow } = useSync()
   const [celebration, setCelebration] = useState<{ title: string; body: string } | null>(null)
   // Re-check every minute so the daily time is noticed when it arrives.
@@ -69,11 +70,11 @@ export function NotificationCenter() {
       return
     }
     writeState(nextState)
-    const message = milestoneMessage(milestone, settings.streak.daysPerWeek)
+    const message = milestoneMessage(milestone, settings.streak.daysPerWeek, name)
     // oxlint-disable-next-line react/set-state-in-effect -- reacting to a milestone found in stored data
     setCelebration(message)
     if (enabled) showNotification(message.title, message.body, { big: true, tag: `streak-${milestone}` })
-  }, [streak, enabled, settings.streak.daysPerWeek])
+  }, [streak, enabled, settings.streak.daysPerWeek, name])
 
   // Daily check-in.
   useEffect(() => {
@@ -87,9 +88,9 @@ export function NotificationCenter() {
     }
     if (status === 'syncing') return
     writeState({ ...readState(), daily: streak.todayKey })
-    const message = dailyMessage(streak.studiedToday, streak.todayKey)
+    const message = dailyMessage(streak.studiedToday, streak.todayKey, name)
     showNotification(message.title, message.body, { tag: 'daily' })
-  }, [now, enabled, dailyTime, timeZone, streak, lastSyncAt, status, syncNow])
+  }, [now, enabled, dailyTime, timeZone, streak, lastSyncAt, status, syncNow, name])
 
   if (!celebration) return null
   return (

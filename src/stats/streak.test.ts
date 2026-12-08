@@ -37,15 +37,16 @@ describe('milestoneToCelebrate', () => {
 })
 
 describe('messages', () => {
-  it('praises a study day and encourages otherwise', () => {
-    expect(dailyMessage(true, '2026-12-07').title).toBe('Good job today!')
-    expect(dailyMessage(false, '2026-12-07').title).toBe('A little encouragement')
+  it('tells the friend whether the learner studied', () => {
+    expect(dailyMessage(true, '2026-12-07', 'Aki').title).toBe('Aki studied today')
+    expect(dailyMessage(false, '2026-12-07', 'Aki').title).toBe('Aki could use a nudge')
+    expect(dailyMessage(true, '2026-12-07', 'Aki').body).toContain('Aki')
     expect(dailyMessage(true, '2026-12-07').body).not.toBe(dailyMessage(true, '2026-12-08').body)
   })
 
-  it('makes milestone messages', () => {
-    expect(milestoneMessage(52, 6).title).toBe('🔥 52-week streak!')
-    expect(milestoneMessage(1, 6).body).toMatch(/6\+ study days/)
+  it('makes milestone messages about the learner', () => {
+    expect(milestoneMessage(52, 6, 'Aki').title).toBe('🔥 Aki: 52-week streak!')
+    expect(milestoneMessage(1, 6, 'Aki').body).toMatch(/Aki.*6\+ study days/)
   })
 })
 
