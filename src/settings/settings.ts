@@ -30,7 +30,18 @@ export interface Settings {
   }
   /** Used from Phase 6 (notifications). */
   reminders: ReminderSettings
+  notifications: {
+    enabled: boolean
+    /** Local "HH:MM" for the daily check-in notification. */
+    dailyTime: string
+  }
+  streak: {
+    /** Days of study a week needs to keep the weekly streak alive (1–7). */
+    daysPerWeek: number
+  }
 }
+
+export const STREAK_MILESTONES = [1, 4, 12, 24, 48, 52] as const
 
 export const SETTINGS_KEY = 'wkd:settings'
 export const TOKEN_KEY = 'wkd:token'
@@ -50,6 +61,8 @@ export function defaultSettings(): Settings {
       minPendingReviews: 1,
       pauseOnVacation: true,
     },
+    notifications: { enabled: false, dailyTime: '20:00' },
+    streak: { daysPerWeek: 6 },
   }
 }
 
@@ -111,6 +124,8 @@ export function parseSettings(raw: string | null): Settings {
   if (!isObject(value)) return d
 
   const goals = isObject(value.goals) ? value.goals : {}
+  const notifications = isObject(value.notifications) ? value.notifications : {}
+  const streak = isObject(value.streak) ? value.streak : {}
   const timeZone = typeof value.timeZone === 'string' && isValidTimeZone(value.timeZone) ? value.timeZone : d.timeZone
 
   return {
@@ -123,6 +138,14 @@ export function parseSettings(raw: string | null): Settings {
       weeklyLessons: intIn(goals.weeklyLessons, 0, 10_000, d.goals.weeklyLessons),
     },
     reminders: parseReminders(value.reminders, d.reminders),
+    notifications: {
+      enabled: bool(notifications.enabled, d.notifications.enabled),
+      dailyTime:
+        typeof notifications.dailyTime === 'string' && TIME_RE.test(notifications.dailyTime)
+          ? notifications.dailyTime
+          : d.notifications.dailyTime,
+    },
+    streak: { daysPerWeek: intIn(streak.daysPerWeek, 1, 7, d.streak.daysPerWeek) },
   }
 }
 

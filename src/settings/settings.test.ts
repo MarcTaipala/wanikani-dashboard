@@ -20,6 +20,8 @@ describe('parseSettings', () => {
     }
     expect(parseSettings(JSON.stringify(stored))).toEqual({
       ...stored,
+      notifications: defaultSettings().notifications,
+      streak: defaultSettings().streak,
       reminders: { ...stored.reminders, times: ['20:30', '22:00'] },
     })
   })

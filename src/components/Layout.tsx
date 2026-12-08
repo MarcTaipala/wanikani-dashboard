@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router'
+import { NotificationCenter } from '../notifications/NotificationCenter'
 import { useSync } from '../sync/syncContext'
 import { SyncStatus } from './SyncStatus'
 
@@ -40,6 +41,10 @@ export function Layout() {
           </div>
         </div>
       )}
+
+      <div className="container">
+        <NotificationCenter />
+      </div>
 
       <main className="container main">
         <Outlet />

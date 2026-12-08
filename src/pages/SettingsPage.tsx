@@ -11,6 +11,12 @@ import {
   type ThemePreference,
   type WeekStart,
 } from '../settings/settings'
+import {
+  notificationPermission,
+  requestNotificationPermission,
+  showNotification,
+  type Permission,
+} from '../notifications/notify'
 import { waitForSync } from '../sync/sync'
 import { useSync } from '../sync/syncContext'
 
@@ -23,6 +29,7 @@ export function SettingsPage() {
       </section>
       <AccountSection />
       <SyncSection />
+      <NotificationsSection />
       <DisplaySection />
       <GoalsSection />
       <DataSection />
@@ -151,6 +158,86 @@ function SyncSection() {
       </p>
       <button type="button" className="button" onClick={() => void syncNow()} disabled={status === 'syncing'}>
         {status === 'syncing' ? 'Syncing…' : 'Sync now'}
+      </button>
+    </Section>
+  )
+}
+
+// ---- Notifications ----------------------------------------------------------
+
+const PERMISSION_TEXT: Record<Permission, string> = {
+  granted: '',
+  default: '',
+  denied:
+    'Notifications are blocked for this site. Allow them in your browser\'s site settings, then turn this on again.',
+  unsupported: "This browser doesn't support notifications.",
+}
+
+function NotificationsSection() {
+  const [settings, update] = useSettings()
+  const { notifications, streak } = settings
+  const [permission, setPermission] = useState<Permission>(notificationPermission)
+
+  async function toggle(on: boolean) {
+    if (!on) {
+      update({ notifications: { ...notifications, enabled: false } })
+      return
+    }
+    const result = await requestNotificationPermission()
+    setPermission(result)
+    update({ notifications: { ...notifications, enabled: result === 'granted' } })
+  }
+
+  return (
+    <Section
+      title="Notifications"
+      description="A daily check-in (a well-done or a nudge) and a bigger message at 1, 4, 12, 24, 48 and 52-week streaks. They appear while this site is open in a tab."
+    >
+      <label className="checkbox-row">
+        <input
+          type="checkbox"
+          checked={notifications.enabled && permission === 'granted'}
+          disabled={permission === 'unsupported'}
+          onChange={(e) => void toggle(e.target.checked)}
+        />
+        <span>Send notifications</span>
+      </label>
+      {PERMISSION_TEXT[permission] && <p className="form-error">{PERMISSION_TEXT[permission]}</p>}
+
+      <Field label="Daily check-in time" hint="Says well done if you've studied today, or gives a nudge if not.">
+        {(id) => (
+          <input
+            id={id}
+            type="time"
+            value={notifications.dailyTime}
+            onChange={(e) => e.target.value && update({ notifications: { ...notifications, dailyTime: e.target.value } })}
+          />
+        )}
+      </Field>
+
+      <Field label="Study days per week to keep a streak" hint="A day counts if you did any reviews or lessons.">
+        {(id) => (
+          <select
+            id={id}
+            value={streak.daysPerWeek}
+            onChange={(e) => update({ streak: { daysPerWeek: Number(e.target.value) } })}
+          >
+            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+              <option key={n} value={n}>
+                {n} {n === 1 ? 'day' : 'days'}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+
+      <button
+        type="button"
+        className="button"
+        disabled={permission !== 'granted'}
+        onClick={() => showNotification('Test notification', 'Notifications are working. 頑張って!')}
+      >
+        Send a test notification
       </button>
     </Section>
   )

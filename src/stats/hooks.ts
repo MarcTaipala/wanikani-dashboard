@@ -7,6 +7,7 @@ import { useNow } from '../lib/useNow'
 import { useSettings } from '../settings/hooks'
 import { effectiveTimeZone } from '../settings/settings'
 import { buildTwoWeeks, collectMistakes, dayKey, twoWeekQueryStart, type MistakeSummary, type TwoWeeks } from './activity'
+import { computeWeekStreak, type WeekStreak } from './streak'
 
 export interface TwoWeekData {
   twoWeeks: TwoWeeks
@@ -47,6 +48,32 @@ export function useTwoWeekData(): TwoWeekData | undefined {
     })
     return { twoWeeks, mistakes: collectMistakes(inWindow, 0), timeZone }
   }, [raw, now, timeZone, settings.weekStartsOn, baselineAt])
+}
+
+/** The weekly streak, from every day with a logged review or a lesson. */
+export function useStreak(): (WeekStreak & { todayKey: string; studiedToday: boolean }) | undefined {
+  const [settings] = useSettings()
+  const timeZone = effectiveTimeZone(settings)
+  const now = useNow(60_000)
+  const todayKey = dayKey(now, timeZone)
+
+  const studied = useLiveQuery(async () => {
+    const db = getDb()
+    const days = new Set<string>()
+    await db.events.each((e) => {
+      days.add(dayKey(e.at, timeZone))
+    })
+    await db.assignments.where('data.started_at').above('').each((a) => {
+      if (a.data.started_at) days.add(dayKey(a.data.started_at, timeZone))
+    })
+    return days
+  }, [timeZone])
+
+  return useMemo(() => {
+    if (!studied) return undefined
+    const streak = computeWeekStreak(studied, todayKey, settings.weekStartsOn, settings.streak.daysPerWeek)
+    return { ...streak, todayKey, studiedToday: studied.has(todayKey) }
+  }, [studied, todayKey, settings.weekStartsOn, settings.streak.daysPerWeek])
 }
 
 /** Subjects and current assignments for a list of subject ids. */

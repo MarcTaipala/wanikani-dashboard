@@ -906,6 +906,53 @@ input[aria-invalid='true'] {
   text-align: right;
 }
 
+/* ---- Notifications and streaks ------------------------------------------- */
+
+.banner.celebration {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  padding: 1rem 1.25rem;
+}
+
+.celebration-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem !important;
+}
+
+.streak-line {
+  margin-top: 0.35rem !important;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+  cursor: pointer;
+}
+
+.checkbox-row input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+input[type='time'] {
+  width: 100%;
+  max-width: 160px;
+  min-height: 40px;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
 /* ---- Small screens ------------------------------------------------------- */
 
 @media (max-width: 640px) {

@@ -1,7 +1,8 @@
 import { MistakeList } from '../components/MistakeList'
 import { TwoWeekActivity } from '../components/TwoWeekActivity'
 import { useMeta } from '../db/hooks'
-import { useTwoWeekData } from '../stats/hooks'
+import { useSettings } from '../settings/hooks'
+import { useStreak, useTwoWeekData } from '../stats/hooks'
 import { describeProgress } from '../sync/progress'
 import { useSync } from '../sync/syncContext'
 
@@ -9,6 +10,12 @@ export function DashboardPage() {
   const user = useMeta('user')
   const baselineAt = useMeta('baselineAt')
   const twoWeekData = useTwoWeekData()
+  const streak = useStreak()
+  const [
+    {
+      streak: { daysPerWeek },
+    },
+  ] = useSettings()
   const { status, progress } = useSync()
 
   // First sync still running: nothing to show yet except progress.
@@ -43,6 +50,12 @@ export function DashboardPage() {
           Welcome back{user ? `, ${user.username}'s Supporter!` : '!'}
           {user && <span className="level-badge">Level {user.level}</span>}
         </h1>
+        {streak && (
+          <p className="streak-line">
+            {streak.weeks > 0 ? `🔥 ${streak.weeks}-week streak` : 'No streak yet'} · this week{' '}
+            {Math.min(streak.thisWeekDays, 7)}/{daysPerWeek} study days
+          </p>
+        )}
         {user?.current_vacation_started_at && (
           <p className="muted">Vacation mode is on, so reviews are paused.</p>
         )}
