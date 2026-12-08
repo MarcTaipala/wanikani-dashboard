@@ -40,7 +40,7 @@ export function DashboardPage() {
     <>
       <section className="page-heading">
         <h1>
-          おかえり{user ? `, ${user.username}` : ''}
+          Welcome back{user ? `, ${user.username}'s Supporter!` : '!'}
           {user && <span className="level-badge">Level {user.level}</span>}
         </h1>
         {user?.current_vacation_started_at && (
