@@ -54,6 +54,16 @@ export interface MetaValues {
   /** Set once reviews from before baselineAt have been reconstructed. */
   backfillDoneAt: string
   lastSyncAt: string
+  /** What the service worker needs for background check-ins (it can't read localStorage). */
+  workerConfig: {
+    token: string | null
+    enabled: boolean
+    dailyTime: string
+    timeZone: string
+    name: string
+  }
+  /** Day key of the last daily check-in, shared by page and service worker. */
+  dailyNotifiedKey: string
   'cursor:subjects': string
   'cursor:assignments': string
   'cursor:review_statistics': string

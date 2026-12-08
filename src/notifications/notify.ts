@@ -1,5 +1,6 @@
-// Browser notifications. A static site has no push server, so these fire from
-// the open page (a tab or installed app); with no page open, nothing fires.
+// Notifications shown from the page. With a service worker they go through it,
+// which mobile browsers require; otherwise the plain Notification API.
+export { localTime } from '../lib/time'
 
 export type Permission = NotificationPermission | 'unsupported'
 
@@ -13,38 +14,30 @@ export async function requestNotificationPermission(): Promise<Permission> {
   return Notification.requestPermission()
 }
 
-const ICON = `${import.meta.env.BASE_URL}favicon.svg`
+const ICON = `${import.meta.env.BASE_URL}pwa-192x192.png`
 
-/** Show a system notification. Returns false if it couldn't be shown. */
-export function showNotification(title: string, body: string, options: { big?: boolean; tag?: string } = {}): boolean {
+/** Show a system notification. Resolves false if it couldn't be shown. */
+export async function showNotification(
+  title: string,
+  body: string,
+  options: { big?: boolean; tag?: string } = {},
+): Promise<boolean> {
   if (notificationPermission() !== 'granted') return false
+  // Milestones stay on screen until dismissed.
+  const opts: NotificationOptions = { body, icon: ICON, tag: options.tag, requireInteraction: options.big ?? false }
   try {
-    const n = new Notification(title, {
-      body,
-      icon: ICON,
-      tag: options.tag,
-      // Milestones stay on screen until dismissed.
-      requireInteraction: options.big ?? false,
-    })
-    n.onclick = () => {
-      window.focus()
-      n.close()
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined
+    if (reg) {
+      await reg.showNotification(title, opts)
+    } else {
+      const n = new Notification(title, opts)
+      n.onclick = () => {
+        window.focus()
+        n.close()
+      }
     }
     return true
   } catch {
-    // Some mobile browsers only allow notifications from a service worker.
     return false
   }
-}
-
-/** "HH:MM" (24-hour) for an instant, in a time zone. */
-export function localTime(now: number, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZone,
-  }).formatToParts(new Date(now))
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '00'
-  return `${get('hour')}:${get('minute')}`
 }

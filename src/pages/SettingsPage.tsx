@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TokenForm } from '../components/TokenForm'
 import { getDb } from '../db/db'
 import { useMeta } from '../db/hooks'
@@ -17,6 +17,7 @@ import {
   showNotification,
   type Permission,
 } from '../notifications/notify'
+import { installPrompt, isInstalled, setBackgroundCheckin, type BackgroundStatus } from '../notifications/pwa'
 import { waitForSync } from '../sync/sync'
 import { useSync } from '../sync/syncContext'
 
@@ -191,7 +192,7 @@ function NotificationsSection() {
   return (
     <Section
       title="Notifications"
-      description="A daily check-in (a well-done or a nudge) and a bigger message at 1, 4, 12, 24, 48 and 52-week streaks. They appear while this site is open in a tab."
+      description="A daily check-in (a well-done or a nudge) and a bigger message at 1, 4, 12, 24, 48 and 52-week streaks."
     >
       <label className="checkbox-row">
         <input
@@ -235,11 +236,58 @@ function NotificationsSection() {
         type="button"
         className="button"
         disabled={permission !== 'granted'}
-        onClick={() => showNotification('Test notification', 'Notifications are working. 頑張って!')}
+        onClick={() => void showNotification('Test notification', 'Notifications are working. 頑張って!')}
       >
         Send a test notification
       </button>
+
+      <BackgroundCheckinStatus enabled={notifications.enabled && permission === 'granted'} />
     </Section>
+  )
+}
+
+const BACKGROUND_TEXT: Record<BackgroundStatus, string> = {
+  active:
+    'Background check-in is on: the installed app can notify you even when it\'s closed. Your browser decides exactly when it runs (about once a day at most), so it may come later than the time above.',
+  off: '',
+  'needs-install':
+    'To get check-ins while the site is closed, install it as an app. Chrome and Edge only allow background checks for installed apps.',
+  unsupported:
+    "This browser can't check in the background, so check-ins only appear while the site is open. Chrome or Edge on Android or desktop can.",
+}
+
+function BackgroundCheckinStatus({ enabled }: { enabled: boolean }) {
+  const [status, setStatus] = useState<BackgroundStatus | null>(null)
+  const canInstall = useSyncExternalStore(installPrompt.subscribe, installPrompt.canInstall)
+
+  useEffect(() => {
+    let cancelled = false
+    void setBackgroundCheckin(enabled).then((s) => !cancelled && setStatus(s))
+    return () => {
+      cancelled = true
+    }
+  }, [enabled, canInstall])
+
+  async function install() {
+    await installPrompt.install()
+    setStatus(await setBackgroundCheckin(enabled))
+  }
+
+  if (!enabled || !status || status === 'off') return null
+  return (
+    <div className="background-status" data-status={status}>
+      <p className="field-hint">{BACKGROUND_TEXT[status]}</p>
+      {status === 'needs-install' && !isInstalled() && (
+        <button type="button" className="button primary" onClick={() => void install()} disabled={!canInstall}>
+          Install app
+        </button>
+      )}
+      {status === 'needs-install' && !canInstall && !isInstalled() && (
+        <p className="field-hint">
+          If the button is greyed out, use your browser's menu: "Install app" or "Add to Home screen".
+        </p>
+      )}
+    </div>
   )
 }
 

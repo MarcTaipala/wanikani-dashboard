@@ -83,7 +83,9 @@ export class WaniKaniClient {
     this.maxRetries = options.maxRetries ?? 5
     this.sleep = options.sleep ?? realSleep
     this.now = options.now ?? Date.now
-    this.cacheMode = options.cacheMode ?? (typeof window !== 'undefined' ? 'no-cache' : undefined)
+    // Only in a page: the service worker and Node use fetch's defaults.
+    const inPage = (globalThis as { window?: unknown }).window !== undefined
+    this.cacheMode = options.cacheMode ?? (inPage ? 'no-cache' : undefined)
     this.limiter = new RateLimiter(options.requestsPerMinute ?? 55, 60_000, this.now, this.sleep)
   }
 
