@@ -21,16 +21,6 @@ export function formatSince(iso: string | null | undefined, now: number = Date.n
   return formatRelative(iso, Math.max(now, Date.parse(iso)))
 }
 
-/** e.g. "Mon 21:00" in the given time zone. */
-export function formatDayTime(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone,
-  }).format(new Date(iso))
-}
-
 /** e.g. "7 Dec 2026" in the given time zone. */
 export function formatDate(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone }).format(new Date(iso))
