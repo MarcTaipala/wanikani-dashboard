@@ -9,6 +9,8 @@ Everything runs in your browser. Your API token and data stay in local storage o
 
 See **[PLAN.md](PLAN.md)** for the full feature table and build phases.
 
+Want reminders on your phone even with the site closed? See **[docs/phone-push.md](docs/phone-push.md)**.
+
 ## Development
 
 ```bash

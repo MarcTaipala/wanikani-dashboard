@@ -1,0 +1,29 @@
+name: Daily phone reminder
+
+# Sends a push through ntfy: praise if you studied on WaniKani today,
+# encouragement if not. Setup: docs/phone-push.md.
+on:
+  schedule:
+    # Cron times are UTC. 01:00 UTC = 20:00 in New York (EST).
+    # Change this to move the reminder; GitHub may run it a few minutes late.
+    - cron: '0 1 * * *'
+  workflow_dispatch: # "Run workflow" button, for testing
+
+permissions:
+  contents: read
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsx scripts/reminder.ts
+        env:
+          WANIKANI_TOKEN: ${{ secrets.WANIKANI_TOKEN }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TIMEZONE: ${{ vars.TIMEZONE || 'America/New_York' }}
